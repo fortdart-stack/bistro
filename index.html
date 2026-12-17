@@ -40,6 +40,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-alig
 .acts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 150px;max-width:100%}
 .acts button{flex:1 1 130px;min-height:42px;font-size:14px;color:#fff;border:1px solid #fff9}
 .acts .undo{background:none}
+.dot:not(.off){animation:blink 1.2s ease-in-out infinite}@keyframes blink{50%{opacity:.2;box-shadow:0 0 0 6px #2fc46f33}}
 </style></head><body><main id="app"></main><nav id="nav"></nav><div id="sheet" class="sheet" hidden><div id="sb"></div></div><div id="toast" role="status"></div>
 <script>
 const KEY='bistro1',CATS=['Завтраки','Детские завтраки','Обеды / ужины','Детские обеды / ужины','Дополнительные продукты'];
@@ -80,7 +81,7 @@ $('app').innerHTML=(broken?'<div class="card g3">Не удалось прочи�
 function home(sh){
 const q=f=>P.filter(f).reduce((n,p)=>n+sum(lots(p[0])),0);
 const soon=P.flatMap(p=>lots(p[0]).filter(l=>stat(l.exp)>1)).sort((a,b)=>a.exp.localeCompare(b.exp));
-return `<div class="card ticket shiftbar"><button class="info row" onclick="shiftView('${sh.id}')"><span style="font-size:32px">🚆</span><span class="g"><small><i class="dot"></i>Активная смена</small><br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br><small>${fd(sh.from)} — ${fd(sh.to)}</small></span></button><div class="acts">${btn('Завершить смену','closeView()','bad')}${btn('Отменить смену','cancelView()','undo')}</div></div>
+return `<div class="card ticket shiftbar"><button class="info row" onclick="shiftView('${sh.id}')"><span style="font-size:32px">🚆</span><span class="g"><small><i class="dot"></i>Активная смена</small><br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br><small>${fd(sh.from)} — ${fd(sh.to)}</small><br><b>⏱ Открыта <span data-since="${sh.opened}">${dur(sh.opened)}</span></b></span></button><div class="acts">${btn('Завершить смену','closeView()','bad')}${btn('Отменить смену','cancelView()','undo')}</div></div>
 <div class="tiles">${[['Касалетки',q(p=>p[4])],['Вода',q(p=>p[0]==='water')],['Пастила яблочная',q(p=>p[0]==='past')],['Пастила постная',q(p=>p[0]==='postn')],['Сок',q(p=>p[0]==='sok')],['Пюре',q(p=>p[0]==='pure')],['Добавки к сырникам',q(p=>['sgu','smet','jam'].includes(p[0]))]].map(t=>`<div class="card"><b>${t[1]}</b>${t[0]}</div>`).join('')}</div>
 ${soon.length?'<h2>Скоро истекает срок годности</h2>'+soon.map(l=>`<div class="card row">${pic(l.p)}<div class="g">${nm(l.p)}<br><span class="g${stat(l.exp)}">${stat(l.exp)>2?'Просрочено':'Годен до'} ${fd(l.exp)}</span></div><b>${l.q} шт.</b></div>`).join(''):''}
 ${grouped(p=>{const l=lots(p[0]),by={};l.forEach(x=>by[x.exp]=(by[x.exp]||0)+x.q);return `<div class="card row" role="button" tabindex="0" onclick="item('${p[0]}')">${pic(p[0])}<div class="g"><b>${p[1]}</b>${Object.entries(by).map(([e,n])=>`<div class="g${stat(e)}"><small class="g${stat(e)}">● ${n} шт. ${stat(e)>2?'просрочено с':'до'} ${fd(e)}</small></div>`).join('')||'<br><small>Нет остатка</small>'}</div><b>${sum(l)}</b></div>`})}
@@ -112,7 +113,7 @@ function hist(){const s=H.s.toLowerCase();const l=S.ops.filter(o=>(H.v==='fix'?!
 if(!l.length)return '<p>Ничего не найдено.</p>';const sumT=a=>lines(totals(a.flatMap(o=>o.items)));let d='';
 return (H.v==='fix'?'':`<div class="card"><b>Итого за период</b>${sumT(l)}</div>`)+l.map(o=>{let h='';if(o.date!==d){d=o.date;h=`<h2>${fd(d)}</h2>`+(H.v==='out'?`<details class="card"><summary>Итого за день</summary>${sumT(l.filter(x=>x.date===d))}</details>`:'')}return h+opCard(o)}).join('')}
 function info(sh){const o=S.ops.filter(x=>x.shift===sh.id),of=t=>o.filter(x=>x.t===t),n=t=>sum(of(t).flatMap(x=>x.items));const rest=sh.closed?sh.snap:S.lots.filter(l=>l.shift===sh.id&&l.q>0);
-return `<div class="card"><i class="dot ${sh.closed?'off':''}"></i>${sh.closed?'Смена закрыта':'Активная смена'}<br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br>${fd(sh.from)} — ${fd(sh.to)}<br><small>Открыта ${ft(sh.opened)}${sh.closed?'<br>Закрыта '+ft(sh.closed):''}</small></div><div class="card">Поставок: <b>${of('in').length}</b><br>Поступило: <b>${n('in')} шт.</b><br>Выдано: <b>${n('out')-n('ret')} шт.</b> (с учётом возвратов)</div><h2>${sh.closed?'Остатки при закрытии':'Текущие остатки'}</h2><div class="card">${rest.map(l=>lines([l])).join('')||'Склад пуст'}</div>${sh.closed?results(sh,o):''}`}
+return `<div class="card"><i class="dot ${sh.closed?'off':''}"></i>${sh.closed?'Смена закрыта':'Активная смена'}<br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br>${fd(sh.from)} — ${fd(sh.to)}<br><small>Открыта ${ft(sh.opened)}${sh.closed?'<br>Закрыта '+ft(sh.closed)+'<br>Длилась '+dur(sh.opened,sh.closed):'<br>Открыта уже <span data-since="'+sh.opened+'">'+dur(sh.opened)+'</span>'}</small></div><div class="card">Поставок: <b>${of('in').length}</b><br>Поступило: <b>${n('in')} шт.</b><br>Выдано: <b>${n('out')-n('ret')} шт.</b> (с учётом возвратов)</div><h2>${sh.closed?'Остатки при закрытии':'Текущие остатки'}</h2><div class="card">${rest.map(l=>lines([l])).join('')||'Склад пуст'}</div>${sh.closed?results(sh,o):''}`}
 function results(sh,o){const t={},w={};const row=p=>t[p]||(t[p]={in:0,out:0,off:0,adj:0,left:0});
 o.forEach(x=>x.items.forEach(i=>{const r=row(i.p);if(x.t==='ret')r.out-=i.q;else r[x.t]+=i.q;
 if(x.t==='out'||x.t==='ret'){const n=x.t==='out'?x.wagon:S.ops.find(y=>y.id===x.ref).wagon;(w[n]||(w[n]=[])).push({p:i.p,q:x.t==='out'?i.q:-i.q})}}));
@@ -146,6 +147,9 @@ function settings(){open_(`<h1>Настройки</h1>${btn(isDark()?'☀️ В�
 async function restore(f){if(!f)return;try{const n=JSON.parse(await f.text());need(['shifts','lots','ops','wagons'].every(k=>Array.isArray(n[k]))&&n.photos,'bad');D={n};open_(`<h1>Восстановить копию?</h1><p>Смен в копии: ${n.shifts.length}, операций: ${n.ops.length}. Текущие данные будут заменены.</p>${btn('Заменить данные','if(commit(s=>Object.assign(s,D.n))){shut();toast(&quot;Данные восстановлены&quot;)}','main bad')}`)}catch(e){toast('Это не файл резервной копии')}}
 addEventListener('storage',()=>{load();render()});
 try{const t=localStorage.getItem(KEY+'t');if(t)document.documentElement.dataset.theme=t}catch(e){}
+function dur(a,b){const m=Math.max(0,Math.floor(((b?new Date(b):new Date())-new Date(a))/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return (d?d+' д ':'')+(d||h?h+' ч ':'')+m%60+' мин'}
+function tick(){document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(e.dataset.since))}
+setInterval(tick,1e4);document.addEventListener('visibilitychange',tick);
 load();render();
 function saveDraft(){if(!D.kind||$('sheet').hidden)return;if(D.kind==='in'&&$('got'))keep();try{localStorage.setItem(KEY+'d',JSON.stringify(D))}catch(e){}}
 ['input','change','click'].forEach(e=>document.addEventListener(e,saveDraft));
