@@ -35,6 +35,11 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-alig
 .seg button{min-height:36px;padding:4px 2px;margin:0;width:auto;font-size:13px;border-radius:9px}
 .hf input{min-height:38px;padding:4px 8px;font-size:16px;border-radius:9px}.hf label{margin-top:4px;font-size:12px}
 .main.ghost{background:none;color:inherit;border:2px solid var(--red)}
+.shiftbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.shiftbar .info{flex:1 1 220px;background:none;color:inherit;text-align:left;padding:0;font-weight:400}
+.acts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 150px;max-width:100%}
+.acts button{flex:1 1 130px;min-height:42px;font-size:14px;color:#fff;border:1px solid #fff9}
+.acts .undo{background:none}
 </style></head><body><main id="app"></main><nav id="nav"></nav><div id="sheet" class="sheet" hidden><div id="sb"></div></div><div id="toast" role="status"></div>
 <script>
 const KEY='bistro1',CATS=['Завтраки','Детские завтраки','Обеды / ужины','Детские обеды / ужины','Дополнительные продукты'];
@@ -75,11 +80,11 @@ $('app').innerHTML=(broken?'<div class="card g3">Не удалось прочи�
 function home(sh){
 const q=f=>P.filter(f).reduce((n,p)=>n+sum(lots(p[0])),0);
 const soon=P.flatMap(p=>lots(p[0]).filter(l=>stat(l.exp)>1)).sort((a,b)=>a.exp.localeCompare(b.exp));
-return `<button class="card ticket row" style="width:100%;text-align:left" onclick="shiftView('${sh.id}')"><span style="font-size:32px">🚆</span><span class="g"><small><i class="dot"></i>Активная смена</small><br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br><small>${fd(sh.from)} — ${fd(sh.to)}</small></span></button>
+return `<div class="card ticket shiftbar"><button class="info row" onclick="shiftView('${sh.id}')"><span style="font-size:32px">🚆</span><span class="g"><small><i class="dot"></i>Активная смена</small><br><b>Поезд № ${esc(sh.train)}</b><br>${esc(sh.route)}<br><small>${fd(sh.from)} — ${fd(sh.to)}</small></span></button><div class="acts">${btn('Завершить смену','closeView()','bad')}${btn('Отменить смену','cancelView()','undo')}</div></div>
 <div class="tiles">${[['Касалетки',q(p=>p[4])],['Вода',q(p=>p[0]==='water')],['Пастила яблочная',q(p=>p[0]==='past')],['Пастила постная',q(p=>p[0]==='postn')],['Сок',q(p=>p[0]==='sok')],['Пюре',q(p=>p[0]==='pure')],['Добавки к сырникам',q(p=>['sgu','smet','jam'].includes(p[0]))]].map(t=>`<div class="card"><b>${t[1]}</b>${t[0]}</div>`).join('')}</div>
 ${soon.length?'<h2>Скоро истекает срок годности</h2>'+soon.map(l=>`<div class="card row">${pic(l.p)}<div class="g">${nm(l.p)}<br><span class="g${stat(l.exp)}">${stat(l.exp)>2?'Просрочено':'Годен до'} ${fd(l.exp)}</span></div><b>${l.q} шт.</b></div>`).join(''):''}
 ${grouped(p=>{const l=lots(p[0]),by={};l.forEach(x=>by[x.exp]=(by[x.exp]||0)+x.q);return `<div class="card row" role="button" tabindex="0" onclick="item('${p[0]}')">${pic(p[0])}<div class="g"><b>${p[1]}</b>${Object.entries(by).map(([e,n])=>`<div class="g${stat(e)}"><small class="g${stat(e)}">● ${n} шт. ${stat(e)>2?'просрочено с':'до'} ${fd(e)}</small></div>`).join('')||'<br><small>Нет остатка</small>'}</div><b>${sum(l)}</b></div>`})}
-${btn('Завершить смену с итогами','closeView()','main bad')}${btn('Отменить смену без сохранения','cancelView()','main ghost')}${btn('Настройки и резервная копия','settings()','')}`}
+${btn('Настройки и резервная копия','settings()','')}`}
 function openForm(){open_(`<h1>Открыть смену</h1>${field('tr','Номер поезда','text','','inputmode="numeric"')}${field('rt','Название маршрута')}${field('d1','Дата начала рейса','date',today())}${field('d2','Дата окончания рейса','date')}${btn('Подтвердить открытие смены','openShift()')}`)}
 function openShift(){const train=$('tr').value.trim(),route=$('rt').value.trim(),from=$('d1').value,to=$('d2').value;
 if(commit(s=>{need(!s.active,'Смена уже открыта');need(train&&route&&from&&to,'Заполните все четыре поля');need(to>=from,'Окончание рейса раньше начала');const id=uid();s.shifts.push({id,train,route,from,to,opened:new Date().toISOString()});s.active=id})){tab=0;shut()}}
@@ -118,9 +123,9 @@ function closeView(){D={sid:S.active};open_(`<h1>Закрытие смены</h1
 function closeShift(){if(!$('ok').checked)return toast('Подтвердите, что остатки проверены');if(commit(s=>{const sh=shift(live(s,D.sid),s),l=s.lots.filter(x=>x.shift===sh.id&&x.q>0);sh.snap=JSON.parse(JSON.stringify(l));l.forEach(x=>x.q=0);sh.closed=new Date().toISOString();s.active=null})){tab=0;shut();toast('Смена закрыта, склад очищен')}}
 function cancelView(){D={sid:S.active};const n=S.ops.filter(o=>o.shift===S.active).length;open_(`<h1>Отменить смену?</h1>${info(shift())}<p class="g3">Смена, все её остатки и операции (${n}) будут удалены без итогов и не попадут в историю. Восстановить их нельзя. Прошлые смены не изменятся.</p><label class="row"><input type="checkbox" id="del" style="width:28px"> Эта смена ошибочная, удалить</label>${btn('Удалить смену','cancelShift()','main bad')}`)}
 function cancelShift(){if(!$('del').checked)return toast('Отметьте галочку, чтобы удалить смену');if(commit(s=>{const id=live(s,D.sid);s.shifts=s.shifts.filter(x=>x.id!==id);s.lots=s.lots.filter(x=>x.shift!==id);s.ops=s.ops.filter(x=>x.shift!==id);s.wagons=s.wagons.filter(w=>s.ops.some(o=>o.wagon===w));s.active=null})){tab=0;shut();toast('Смена отменена и удалена')}}
-async function save(filename,data){try{const f=new File([data],filename);
-if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]});
-const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=filename;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)}catch(e){if(e.name!=='AbortError')toast('Файл не сохранён')}}
+async function save(filename,data){const f=new File([data],filename,{type:filename.endsWith('.json')?'application/json':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+try{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);toast('Файл сохраняется в «Загрузки»')}catch(e){toast('Файл не сохранён')}}
 function sheetFile(name,rows){if(!window.XLSX)return toast('Модуль Excel не загрузился, нужен интернет');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Данные');save(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
 function excel(id){sheetFile(id?'smena.xlsx':'istoriya.xlsx',S.ops.filter(o=>!id||o.shift===id).flatMap(o=>{const s=shift(o.shift);return o.items.map(i=>({Поезд:s.train,Маршрут:s.route,Операция:TYPE[o.t],Дата:fd(o.date),Записано:ft(o.at),Вагон:o.wagon||'',Товар:nm(i.p),Количество:i.q,Изготовлен:fd(i.made),'Годен до':fd(i.exp),Примечание:o.note||''}))}))}
 function onDate(){const d=$('od').value,t={};S.ops.forEach(o=>{const s=shift(o.shift);if(o.date>d||(s.closed&&iso(new Date(s.closed))<=d))return;o.items.forEach(i=>{const k=i.lot,r=t[k]||(t[k]={Поезд:s.train,Товар:nm(i.p),'Годен до':fd(i.exp),Остаток:0});r.Остаток+=o.t==='out'||o.t==='off'&&i.q>0?-i.q:i.q})});const r=Object.values(t).filter(x=>x.Остаток);r.length?sheetFile(`ostatki-${d}.xlsx`,r):toast('На эту дату остатков нет')}
