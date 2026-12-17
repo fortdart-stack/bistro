@@ -127,7 +127,18 @@ async function save(filename,data){const f=new File([data],filename,{type:filena
 if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
 try{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);toast('Файл сохраняется в «Загрузки»')}catch(e){toast('Файл не сохранён')}}
 function sheetFile(name,rows){if(!window.XLSX)return toast('Модуль Excel не загрузился, нужен интернет');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Данные');save(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
-function excel(id){sheetFile(id?'smena.xlsx':'istoriya.xlsx',S.ops.filter(o=>!id||o.shift===id).flatMap(o=>{const s=shift(o.shift);return o.items.map(i=>({Поезд:s.train,Маршрут:s.route,Операция:TYPE[o.t],Дата:fd(o.date),Записано:ft(o.at),Вагон:o.wagon||'',Товар:nm(i.p),Количество:i.q,Изготовлен:fd(i.made),'Годен до':fd(i.exp),Примечание:o.note||''}))}))}
+function excel(id){if(!window.XLSX)return toast('Модуль Excel не загрузился, нужен интернет');
+const list=id?[shift(id)]:S.shifts;if(!list.length)return toast('Смен ещё не было');
+const wb=XLSX.utils.book_new(),add=(name,rows,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,ws,name)};
+const who=s=>[s.train,s.route,fd(s.from)+' — '+fd(s.to)];
+const sum_=[],rest=[['Поезд','Маршрут','Даты рейса','Товар','Количество','Изготовлен','Годен до']],ops=[['Поезд','Маршрут','Даты рейса','Операция','Дата','Записано','Вагон','Товар','Количество','Изготовлен','Годен до','Примечание']];
+list.forEach(s=>{const o=S.ops.filter(x=>x.shift===s.id),lot=s.closed?s.snap:S.lots.filter(l=>l.shift===s.id&&l.q>0);
+sum_.push(['Поезд №',s.train],['Маршрут',s.route],['Даты рейса',who(s)[2]],['Открыта',ft(s.opened)],['Закрыта',s.closed?ft(s.closed):'смена активна'],[],['Товар','Поступило','Выдано','Списано','Корректировка','Остаток']);
+P.forEach(p=>{const n=t=>sum(o.filter(x=>x.t===t).flatMap(x=>x.items).filter(i=>i.p===p[0]));sum_.push([p[1],n('in'),n('out')-n('ret'),n('off'),n('adj'),sum(lot.filter(l=>l.p===p[0]))])});sum_.push([]);
+lot.forEach(l=>rest.push([...who(s),nm(l.p),l.q,fd(l.made),fd(l.exp)]));
+o.forEach(x=>x.items.forEach(i=>ops.push([...who(s),TYPE[x.t],fd(x.date),ft(x.at),x.wagon||'',nm(i.p),i.q,fd(i.made),fd(i.exp),x.note||''])))});
+add('Смена',sum_,[36,24,12,12,16,12]);add('Остатки и сроки',rest,[8,30,24,36,12,14,14]);add('Операции',ops,[8,30,24,14,12,20,8,36,12,14,14,24]);
+const s=list[0];save(id?`smena-${String(s.train).replace(/[^\p{L}\d]+/gu,'_')}-${s.from}.xlsx`:'istoriya.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
 function onDate(){const d=$('od').value,t={};S.ops.forEach(o=>{const s=shift(o.shift);if(o.date>d||(s.closed&&iso(new Date(s.closed))<=d))return;o.items.forEach(i=>{const k=i.lot,r=t[k]||(t[k]={Поезд:s.train,Товар:nm(i.p),'Годен до':fd(i.exp),Остаток:0});r.Остаток+=o.t==='out'||o.t==='off'&&i.q>0?-i.q:i.q})});const r=Object.values(t).filter(x=>x.Остаток);r.length?sheetFile(`ostatki-${d}.xlsx`,r):toast('На эту дату остатков нет')}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function theme(){const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(KEY+'t',t)}catch(e){}settings()}
