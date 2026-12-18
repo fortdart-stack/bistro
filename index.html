@@ -66,8 +66,9 @@ const shift=(id=S.active,s=S)=>s.shifts.find(x=>x.id===id);
 function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){broken=true}}
 function toast(t){$('toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',3500)}
 /* всё или ничего: изменяем копию свежих данных и записываем одним ключом */
+const idb=(m,v)=>new Promise((ok,no)=>{const r=indexedDB.open('bistro',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>no();r.onsuccess=()=>{const st=r.result.transaction('s',m==='get'?'readonly':'readwrite').objectStore('s'),q=m==='get'?st.get('d'):st.put(v,'d');q.onsuccess=()=>ok(q.result);q.onerror=()=>no()}});
 function commit(fn){if(broken){toast('Хранилище недоступно, операция не сохранена');return false}
-try{const r=localStorage.getItem(KEY),n=JSON.parse(r||JSON.stringify(S));fn(n);localStorage.setItem(KEY,JSON.stringify(n));S=n;return true}catch(e){toast(e.message);return false}}
+try{const r=localStorage.getItem(KEY),n=JSON.parse(r||JSON.stringify(S));fn(n);const js=JSON.stringify(n);localStorage.setItem(KEY,js);S=n;idb('put',js).catch(()=>{});return true}catch(e){toast(e.message);return false}}
 function need(c,m){if(!c)throw Error(m)}
 function live(s,id){need(s.active&&s.active===id,'Смена уже изменилась. Откройте форму заново');return id}
 const lots=(p,s=S)=>s.lots.filter(l=>l.p===p&&l.q>0&&l.shift===s.active).sort((a,b)=>a.exp.localeCompare(b.exp)||a.got.localeCompare(b.got)||a.n-b.n);
@@ -186,7 +187,10 @@ const s=list[0];save(id?`smena-${String(s.train).replace(/[^\p{L}\d]+/gu,'_')}-$
 function onDate(){const d=$('od').value,t={};S.ops.forEach(o=>{const s=shift(o.shift);if(o.date>d||(s.closed&&iso(new Date(s.closed))<=d))return;o.items.forEach(i=>{const k=i.lot,r=t[k]||(t[k]={Поезд:s.train,Товар:nm(i.p),'Годен до':fd(i.exp),Остаток:0});r.Остаток+=['out','carry'].includes(o.t)||o.t==='off'&&i.q>0?-i.q:i.q})});const r=Object.values(t).filter(x=>x.Остаток);r.length?sheetFile(`ostatki-${d}.xlsx`,r):toast('На эту дату остатков нет')}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function theme(){const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(KEY+'t',t)}catch(e){}settings()}
-function settings(){open_(`<h1>Настройки</h1>${btn(isDark()?'☀️ Включить светлую тему':'🌙 Включить тёмную тему','theme()')}${field('wn','Предупреждать о сроке за, дней','text',S.warn,'inputmode="numeric" onchange="const n=num(this.value);if(n>=0)commit(s=>s.warn=n)"')}<h2>Excel</h2>${btn('Вся история','excel()')}${field('od','Остатки на конец дня','date',today())}${btn('Выгрузить остатки','onDate()')}<h2>Резервная копия</h2><p><small>Данные хранятся только на этом устройстве. Делайте копию после каждого рейса.</small></p>${btn('Сохранить копию',"save('bistro-backup.json',new Blob([JSON.stringify(S)]))")}<label for="rs">Восстановить из копии (заменит все данные)</label><input id="rs" type="file" accept=".json" onchange="restore(this.files[0])">`)}
+async function offCheck(){let ok=false,why='';try{if(!('serviceWorker' in navigator))why='Этот браузер не поддерживает офлайн. На iPhone откройте приложение в Safari и добавьте на экран «Домой», на Android используйте Chrome.';else{ok=!!(await caches.match('index.html')&&await caches.match('xlsx.full.min.js')&&navigator.serviceWorker.controller);why='Файлы ещё сохраняются. Откройте приложение с интернетом, подождите минуту, затем закройте и откройте снова.'}}catch(e){why='Не удалось проверить.'}
+const e=$('off');if(e)e.innerHTML=ok?'✅ <b>Офлайн-режим готов.</b> Приложение откроется без интернета, данные хранятся на этом устройстве.':'⏳ <b>Офлайн-режим пока не готов.</b><br><small>'+why+'</small>'}
+function settings(){settings0();offCheck()}
+function settings0(){open_(`<h1>Настройки</h1><div class="card" id="off">Проверка офлайн-режима…</div>${btn(isDark()?'☀️ Включить светлую тему':'🌙 Включить тёмную тему','theme()')}${field('wn','Предупреждать о сроке за, дней','text',S.warn,'inputmode="numeric" onchange="const n=num(this.value);if(n>=0)commit(s=>s.warn=n)"')}<h2>Excel</h2>${btn('Вся история','excel()')}${field('od','Остатки на конец дня','date',today())}${btn('Выгрузить остатки','onDate()')}<h2>Резервная копия</h2><p><small>Данные хранятся только на этом устройстве. Делайте копию после каждого рейса.</small></p>${btn('Сохранить копию',"save('bistro-backup.json',new Blob([JSON.stringify(S)]))")}<label for="rs">Восстановить из копии (заменит все данные)</label><input id="rs" type="file" accept=".json" onchange="restore(this.files[0])">`)}
 async function restore(f){if(!f)return;try{const n=JSON.parse(await f.text());need(['shifts','lots','ops','wagons'].every(k=>Array.isArray(n[k]))&&n.photos,'bad');D={n};open_(`<h1>Восстановить копию?</h1><p>Смен в копии: ${n.shifts.length}, операций: ${n.ops.length}. Текущие данные будут заменены.</p>${btn('Заменить данные','if(commit(s=>Object.assign(s,D.n))){shut();toast(&quot;Данные восстановлены&quot;)}','main bad')}`)}catch(e){toast('Это не файл резервной копии')}}
 addEventListener('storage',()=>{load();render()});
 try{const t=localStorage.getItem(KEY+'t');if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -194,6 +198,7 @@ function dur(a,b){const m=Math.max(0,Math.floor(((b?new Date(b):new Date())-new 
 function tick(){document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(e.dataset.since))}
 setInterval(tick,1e4);document.addEventListener('visibilitychange',tick);
 load();render();
+if(!localStorage.getItem(KEY))idb('get').then(v=>{if(v&&!localStorage.getItem(KEY)){localStorage.setItem(KEY,v);load();render();toast('Данные восстановлены из резервного хранилища')}}).catch(()=>{});
 function saveDraft(){if(!D.kind||$('sheet').hidden)return;if(D.kind==='in'&&$('got'))keep();try{localStorage.setItem(KEY+'d',JSON.stringify(D))}catch(e){}}
 ['input','change','click'].forEach(e=>document.addEventListener(e,saveDraft));
 addEventListener('pagehide',saveDraft);document.addEventListener('visibilitychange',saveDraft);
