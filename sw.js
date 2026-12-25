@@ -1,4 +1,4 @@
-const V='bistro-v17',F=['./','index.html','manifest.json','xlsx.full.min.js','icon-180.png','icon-192.png','icon-512.png'];
+const V='bistro-v18',F=['./','index.html','manifest.json','xlsx.full.min.js','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>Promise.all(F.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('bistro-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* сначала кэш (работает без сети), в фоне тихо обновляем файлы */
